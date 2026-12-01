@@ -35,3 +35,5 @@ docs/examples/vertflux-standard-described.ini
 tests/unit/described-standard-template.test.js
 tests/unit/builtin-clash-generator.test.js
 tests/unit/processor-service-render-output.test.js
+# 上游针对已删除的 fork-sync.yml 的回归测试，本仓库不使用该工作流。
+!tests/unit/fork-sync-workflow.test.js
