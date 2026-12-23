@@ -71,7 +71,9 @@ export function validateSingboxConfig(config, mode) {
 
     const domestic = array(dns.servers).filter(server => String(server?.tag || '').startsWith('dns-cn-'));
     const foreign = array(dns.servers).filter(server => String(server?.tag || '').startsWith('dns-foreign-'));
-    assert(domestic.length > 0 && domestic.every(server => server.type === 'udp' && server.detour === 'DIRECT'), 'sing-box domestic DNS path is not direct plaintext');
+    // 国内 DNS 不能 detour 到裸 DIRECT 出站（sing-box 启动会报错），由路由规则把这些服务器 IP 直连
+    const directCidrs = new Set(array(config.route?.rules).filter(rule => rule?.outbound === 'DIRECT').flatMap(rule => array(rule.ip_cidr)));
+    assert(domestic.length > 0 && domestic.every(server => server.type === 'udp' && !server.detour && directCidrs.has(`${server.server}/32`)), 'sing-box domestic DNS path is not direct plaintext');
     assertDnsMode(foreign.map(server => `${server.type}://${server.server}${server.detour === DNS_PROXY_GROUP ? `#${DNS_PROXY_GROUP}` : ''}`), mode, 'sing-box foreign DNS');
     assert(foreign.every(server => server.detour === DNS_PROXY_GROUP), 'sing-box foreign DNS is not proxied');
 
