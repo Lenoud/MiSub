@@ -1,4 +1,5 @@
 import { t } from '@/i18n/index.js';
+import { testSocksNode } from '../lib/api.js';
 
 /**
  * 纯前端的代理节点连通性测试工具
@@ -62,4 +63,30 @@ export async function pingNode(host, port, timeoutMs = 3000) {
                 }
             });
     });
+}
+
+/**
+ * 测试已保存的 SOCKS5 节点
+ * SOCKS5 端口不会应答浏览器的 TLS 握手，用 pingNode 测出来不可信，改由服务端握手并验证账号。
+ * @param {string} nodeId 节点 ID
+ * @returns {Promise<{status: 'ok'|'error', latency: number, label: string, message: string}>}
+ */
+export async function pingSocksNode(nodeId) {
+    const response = await testSocksNode(nodeId);
+    if (!response?.success) {
+        return {
+            status: 'error',
+            latency: -1,
+            label: t('manualNodes.socks.failed'),
+            message: response?.error,
+        };
+    }
+
+    const { status, reason = status, latency = -1 } = response.data;
+    return {
+        status: status === 'ok' ? 'ok' : 'error',
+        latency,
+        label: t(`manualNodes.socks.${status}`, { latency }),
+        message: t(`manualNodes.socks.hints.${reason}`),
+    };
 }

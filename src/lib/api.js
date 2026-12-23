@@ -317,6 +317,24 @@ export async function testSubconverterBackend(backend, target = 'clash') {
 }
 
 /**
+ * 由服务端测试已保存的 SOCKS5 节点
+ * @param {string} id - 节点 ID
+ * @returns {Promise<Object>} - 测试结果
+ */
+export async function testSocksNode(id) {
+    let timeoutId;
+    try {
+        const controller = new AbortController();
+        timeoutId = setTimeout(() => controller.abort(), 15000);
+        return await api.post('/api/nodes/socks_test', { id }, { signal: controller.signal });
+    } catch (error) {
+        return handleApiError(error, 'testSocksNode');
+    } finally {
+        clearTimeout(timeoutId);
+    }
+}
+
+/**
  * 测试订阅链接内容
  * @param {string} url - 订阅URL
  * @param {string} userAgent - User-Agent

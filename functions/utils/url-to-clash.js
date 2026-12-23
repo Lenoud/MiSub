@@ -1379,9 +1379,13 @@ function parseSocks5Url(url) {
         // 233boy 的 Socks 链接把 user:pass 整体做了 base64（socks://<base64(user:pass)>@...），
         // 这种 userInfo 里没有明文冒号，先 base64 解码再拆分；解不开或解完没有冒号就按原样处理。
         if (userInfo && userInfo.indexOf(':') === -1) {
-            const decoded = base64Decode(userInfo);
-            if (decoded && decoded !== userInfo && decoded.indexOf(':') !== -1) {
-                userInfo = decoded;
+            // 分享链接常把 base64 里的 = + / 写成 %3D %2B %2F，先还原再解码。
+            const encoded = decodeURIComponent(userInfo);
+            const decoded = base64Decode(encoded);
+            const split = decoded ? decoded.indexOf(':') : -1;
+            if (decoded !== encoded && split !== -1) {
+                // 解出来的已经是原始账号密码；下面还会做一次百分号解码，先编码回去，避免密码里的 % 被误解。
+                userInfo = `${encodeURIComponent(decoded.slice(0, split))}:${encodeURIComponent(decoded.slice(split + 1))}`;
             }
         }
 

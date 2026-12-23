@@ -248,6 +248,12 @@
     - 行为：当前仅支持指定 `profileId` 的预览去重结果；全局清理返回 501。
     - 写入：无直接持久化。
 
+- `POST /api/nodes/socks_test`
+    - Handler：`handleSocksNodeTestRequest()`
+    - 行为：对已保存的 `socks5://`、`socks://` 节点做 SOCKS5 握手和账号认证。请求体只有节点 `id`，主机、端口和账号取自已保存的数据；内网地址直接拒绝。
+    - 返回：`data.status` 为 `ok`（带 `latency`）、`auth_rejected`、`unreachable` 或 `untestable`，后三种带 `reason`；不返回主机和账号。
+    - 写入：无。
+
 - `POST /api/fetch_external_url`
     - Handler：`handleExternalFetchRequest()`
     - 行为：安全拉取外部 HTTP/HTTPS URL 并返回原文与 Base64。

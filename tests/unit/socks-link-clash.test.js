@@ -14,6 +14,10 @@ function buildProxy(link) {
 describe('SOCKS 链接生成 Clash 节点', () => {
     it.each([
         ['base64 账号', (user, pass) => `socks://${btoa(`${user}:${pass}`)}`],
+        [
+            'base64 账号且等号写成 %3D',
+            (user, pass) => `socks://${encodeURIComponent(btoa(`${user}:${pass}`))}`,
+        ],
         ['明文账号', (user, pass) => `socks://${user}:${encodeURIComponent(pass)}`],
         ['socks5 明文账号', (user, pass) => `socks5://${user}:${encodeURIComponent(pass)}`],
     ])('%s 的链接不会被丢弃，账号密码解析正确', (_label, build) => {
@@ -30,5 +34,15 @@ describe('SOCKS 链接生成 Clash 节点', () => {
             password: 'demo:pa@ss',
         });
         expect(proxies[0].name).toContain(NAME);
+    });
+
+    it('base64 账号里的密码含百分号时按原文保留', () => {
+        const pass = 'p%41ss%';
+        const account = encodeURIComponent(btoa(`demo-user:${pass}`));
+
+        const proxies = buildProxy(`socks://${account}@${HOST}:1080#${encodeURIComponent(NAME)}`);
+
+        expect(proxies).toHaveLength(1);
+        expect(proxies[0]).toMatchObject({ username: 'demo-user', password: pass });
     });
 });
