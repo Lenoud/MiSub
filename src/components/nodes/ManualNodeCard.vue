@@ -209,8 +209,10 @@
                     ></path>
                 </svg>
                 <span v-if="pingResult.status === 'loading'">{{ t('manualNodes.pinging') }}</span>
-                <span v-else-if="pingResult.status === 'ok'">{{ pingResult.latency }}ms</span>
-                <span v-else>{{ t('manualNodes.unreachable') }}</span>
+                <span v-else-if="pingResult.status === 'ok'">{{
+                    pingResult.label || `${pingResult.latency}ms`
+                }}</span>
+                <span v-else>{{ pingResult.label || t('manualNodes.unreachable') }}</span>
             </div>
         </div>
 

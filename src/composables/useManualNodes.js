@@ -5,7 +5,8 @@ import { useDataStore } from '../stores/useDataStore.js';
 import { useSettingsStore } from '../stores/settings.js';
 import { useToastStore } from '../stores/toast.js'; // Restored
 import { extractNodeName, extractHostAndPort } from '../lib/utils.js';
-import { pingNode } from '../utils/ping.js';
+import { pingNode, pingSocksNode } from '../utils/ping.js';
+import { isSocksNodeUrl } from '../../shared/socks-node.js';
 import { filterManualNodes, isManualNodeEntry } from './manual-nodes/filters.js';
 import { readRawPreference, writeRawPreference } from '../utils/local-preference.js';
 import { buildDedupPlan as buildDedupPlanCore } from './manual-nodes/dedup.js';
@@ -368,6 +369,18 @@ export function useManualNodes(markDirty) {
     const pingResults = ref({}); // { [nodeId]: { status: 'ok'|'error'|'timeout', latency: 120 } }
     const pingingNodes = ref(new Set());
 
+    function testConnectivity(node, host, port) {
+        // 由于 fetch ping 主要看 tcp 连通性，给个 3000ms 兜底即可
+        if (!isSocksNodeUrl(node.url)) return pingNode(host, port, 3000);
+        if (dataStore.isSubscriptionSaved(node.id)) return pingSocksNode(node.id);
+        return {
+            status: 'error',
+            latency: -1,
+            label: t('manualNodes.socks.unsaved'),
+            message: t('manualNodes.socks.hints.unsaved'),
+        };
+    }
+
     async function pingNodeId(nodeId) {
         if (pingingNodes.value.has(nodeId)) return;
         const node = manualNodes.value.find((n) => n.id === nodeId);
@@ -387,8 +400,7 @@ export function useManualNodes(markDirty) {
         pingResults.value = { ...pingResults.value, [nodeId]: { status: 'loading', latency: 0 } };
 
         try {
-            // 由于 fetch ping 主要看 tcp 连通性，给个 3000ms 兜底即可
-            const result = await pingNode(host, port, 3000);
+            const result = await testConnectivity(node, host, port);
             pingResults.value = { ...pingResults.value, [nodeId]: result };
         } catch (e) {
             pingResults.value = {

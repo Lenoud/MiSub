@@ -237,6 +237,7 @@
                         </p>
                         <div
                             v-if="pingResult"
+                            :title="pingResult.message"
                             class="flex shrink-0 flex-row items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-medium"
                             :class="{
                                 'bg-green-100 text-green-600 dark:bg-green-900/30 dark:text-green-400':
@@ -274,9 +275,12 @@
                             <span v-if="pingResult.status === 'loading'">{{
                                 t('manualNodes.pinging')
                             }}</span
-                            ><span v-else-if="pingResult.status === 'ok'"
-                                >{{ pingResult.latency }}ms</span
-                            ><span v-else>{{ t('manualNodes.unreachable') }}</span>
+                            ><span v-else-if="pingResult.status === 'ok'">{{
+                                pingResult.label || `${pingResult.latency}ms`
+                            }}</span
+                            ><span v-else>{{
+                                pingResult.label || t('manualNodes.unreachable')
+                            }}</span>
                         </div>
                     </div>
 
@@ -353,6 +357,7 @@
                 </p>
                 <div
                     v-if="pingResult"
+                    :title="pingResult.message"
                     class="flex shrink-0 flex-row items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-medium"
                     :class="{
                         'bg-green-100 text-green-600 dark:bg-green-900/30 dark:text-green-400':
@@ -389,8 +394,10 @@
                     <span v-if="pingResult.status === 'loading'">{{
                         t('manualNodes.pinging')
                     }}</span
-                    ><span v-else-if="pingResult.status === 'ok'">{{ pingResult.latency }}ms</span
-                    ><span v-else>{{ t('manualNodes.unreachable') }}</span>
+                    ><span v-else-if="pingResult.status === 'ok'">{{
+                        pingResult.label || `${pingResult.latency}ms`
+                    }}</span
+                    ><span v-else>{{ pingResult.label || t('manualNodes.unreachable') }}</span>
                 </div>
             </div>
 

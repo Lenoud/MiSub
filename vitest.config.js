@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 import vue from '@vitejs/plugin-vue';
 
@@ -19,6 +20,9 @@ export default defineConfig({
     resolve: {
         alias: {
             '@': '/src',
+            'cloudflare:sockets': fileURLToPath(
+                new URL('./tests/stubs/cloudflare-sockets.js', import.meta.url)
+            ),
         },
     },
 });

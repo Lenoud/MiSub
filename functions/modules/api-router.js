@@ -476,6 +476,12 @@ export async function handleApiRequest(request, env, context = null) {
         case '/nodes/clean':
             return await handleCleanNodesRequest(request, env);
 
+        case '/nodes/socks_test': {
+            const { handleSocksNodeTestRequest } =
+                await import('./handlers/socks-test-handler.js');
+            return await handleSocksNodeTestRequest(request, env);
+        }
+
         case '/fetch_external_url':
             return await handleExternalFetchRequest(request, env);
 

@@ -282,6 +282,13 @@ export const useDataStore = defineStore('data', () => {
         };
     }
 
+    // 服务端只能测试已保存的内容：新增或改过链接但还没保存的节点返回 false
+    function isSubscriptionSaved(id) {
+        const current = subscriptions.value.find((item) => item.id === id);
+        const saved = lastSavedData.subscriptions.find((item) => item.id === id);
+        return Boolean(current && saved && current.url === saved.url);
+    }
+
     function clearCachedData() {
         dataCache.clear();
     }
@@ -498,6 +505,7 @@ export const useDataStore = defineStore('data', () => {
         clearCachedData,
 
         // Helpers
+        isSubscriptionSaved,
         addSubscription,
         overwriteSubscriptions,
         removeSubscription,
