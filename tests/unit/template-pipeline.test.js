@@ -64,6 +64,55 @@ MATCH,节点选择
         expect(trojan).toBeDefined();
     });
 
+    it('switches every template rule set download field by sing-box version', () => {
+        const template = `
+ruleset=节点选择,https://example.com/custom-rules.srs
+[Proxy Group]
+节点选择 = select, HK-01, DIRECT
+
+[Rule]
+GEOIP,CN,DIRECT
+GEOSITE,google,节点选择
+MATCH,节点选择
+        `;
+        const options = {
+            proxies: [
+                {
+                    name: 'HK-01',
+                    type: 'trojan',
+                    server: '1.1.1.1',
+                    port: 443,
+                    password: 'test-password',
+                },
+            ],
+        };
+        const modern = JSON.parse(renderSingboxFromIniTemplate(template, options));
+        const legacy = JSON.parse(
+            renderSingboxFromIniTemplate(template, { ...options, singboxLegacy: true })
+        );
+
+        // DNS geosite-cn、模板远程规则集、geoip/geosite 隐含规则集都应覆盖。
+        expect(modern.route.rule_set.map((ruleSet) => ruleSet.tag)).toEqual(
+            expect.arrayContaining(['geosite-cn', 'geoip-cn', 'geosite-google'])
+        );
+        expect(modern.route.rule_set.length).toBeGreaterThanOrEqual(4);
+        expect(
+            modern.route.rule_set.every(
+                (ruleSet) =>
+                    ruleSet.http_client?.detour === '🌐 DNS 出口' &&
+                    !Object.hasOwn(ruleSet, 'download_detour')
+            )
+        ).toBe(true);
+        expect(legacy.route.rule_set).toHaveLength(modern.route.rule_set.length);
+        expect(
+            legacy.route.rule_set.every(
+                (ruleSet) =>
+                    ruleSet.download_detour === '🌐 DNS 出口' &&
+                    !Object.hasOwn(ruleSet, 'http_client')
+            )
+        ).toBe(true);
+    });
+
     it('uses SIP003 v2ray-plugin fields instead of an invalid Shadowsocks transport', () => {
         const rendered = renderSingboxFromIniTemplate(
             `
@@ -425,6 +474,36 @@ MATCH,节点选择
         expect(rendered).toContain('PlainBalance = load-balance, US-01, JP-01');
         expect(rendered).toContain('Manual = select, JP-01, DIRECT');
         expect(rendered).not.toContain('policy-path=');
+    });
+
+    it('should render wireguard local addresses as string ip / ipv6 in clash output', () => {
+        // Clash/Mihomo 的 ip / ipv6 是字符串字段；数组会让整份配置校验失败
+        const nodeList =
+            'wireguard://privatekey@188.114.97.82:2408?publickey=peerpub&address=172.16.0.2%2C2606%3A4700%3A110%3A81cf%3Aafd6%3A7564%3Ae1f3%3A2827#WG-01';
+        const template = `
+[Proxy Group]
+节点选择 = select, WG-01, DIRECT
+
+[Rule]
+MATCH,节点选择
+        `;
+
+        const clash = yaml.load(
+            renderClashFromIniTemplate(template, { nodeList, targetFormat: 'clash' })
+        );
+        const clashWg = clash.proxies.find((proxy) => proxy.type === 'wireguard');
+        expect(clashWg.ip).toBe('172.16.0.2');
+        expect(clashWg.ipv6).toBe('2606:4700:110:81cf:afd6:7564:e1f3:2827');
+
+        // sing-box 的 local_address 是列表，多地址形状应保持不变
+        const singbox = JSON.parse(
+            renderSingboxFromIniTemplate(template, { nodeList, targetFormat: 'singbox' })
+        );
+        const singboxWg = singbox.outbounds.find((outbound) => outbound.type === 'wireguard');
+        expect(singboxWg.local_address).toEqual([
+            '172.16.0.2',
+            '2606:4700:110:81cf:afd6:7564:e1f3:2827',
+        ]);
     });
 
     it('should render loon and quanx config sections from ACL4SSR custom template', () => {

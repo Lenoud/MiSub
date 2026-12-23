@@ -18,7 +18,7 @@ import { fetchTransformTemplate } from '../modules/subscription/transform-templa
 import { resolveRuleTemplateSource } from '../modules/rule-template-handler.js';
 import { base64EncodeUtf8 } from '../modules/utils.js';
 import yaml from 'js-yaml';
-import { urlsToClashProxies } from '../utils/url-to-clash.js';
+import { normalizeWireGuardLocalAddresses, urlsToClashProxies } from '../utils/url-to-clash.js';
 import { resolveSafeDnsConfig } from '../modules/subscription/safe-dns.js';
 import {
     applyProfileDialerProxies,
@@ -49,7 +49,8 @@ export function isIniTemplateSource(templateSource, builtinTemplateEntry = null)
 function stripInternalProxyFields(proxy) {
     if (!proxy || typeof proxy !== 'object') return proxy;
     const { metadata, ...publicProxy } = proxy;
-    return publicProxy;
+    // Clash/Mihomo 的 WireGuard ip / ipv6 必须是字符串
+    return normalizeWireGuardLocalAddresses(publicProxy);
 }
 
 function deduplicateProxyNames(proxies) {
@@ -283,6 +284,7 @@ export class ProcessorService {
                     customDnsOverride: builtinOptions.customDnsOverride || '',
                     dnsMode: builtinOptions.dnsMode || 'clean',
                     isChinaClient: builtinOptions.isChinaClient,
+                    singboxLegacy: builtinOptions.singboxLegacy === true,
                 };
 
                 switch (targetFormat) {

@@ -6,6 +6,7 @@ import { applyMihomoChainProxy } from '../mihomo-chain-proxy.js';
 import { applyMihomoDialerProxy } from '../mihomo-dialer-proxy.js';
 import { GEOX_URLS, pinRemoteRuleUrl } from '../builtin-rules-provider.js';
 import { DEFAULT_SNIFFER_CONFIG } from '../sniffing-config.js';
+import { normalizeWireGuardLocalAddresses } from '../../../utils/url-to-clash.js';
 
 function mapGroupType(type) {
     const normalized = String(type || '')
@@ -250,7 +251,9 @@ export function renderClashFromTemplateModel(model, options = {}) {
             proxyGroup: DNS_PROXY_GROUP,
         }),
         // 地区识别的内部元数据不属于 Clash 节点配置，与内置生成器保持一致。
-        proxies: normalizedModel.proxies.map(({ metadata, ...proxy }) => proxy),
+        proxies: normalizedModel.proxies.map(({ metadata, ...proxy }) =>
+            normalizeWireGuardLocalAddresses(proxy)
+        ),
         'proxy-groups': normalizedModel.groups
             .filter(
                 (group) =>
