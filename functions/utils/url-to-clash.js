@@ -166,6 +166,22 @@ function parseVlessUrl(url) {
             }
         }
 
+        // H2 (HTTP/2) 配置：path / host 与 ws 同名参数，格式与 vmess 解析保持一致
+        if (network === 'h2') {
+            const h2Opts = {};
+            if (params.get('path')) h2Opts.path = params.get('path');
+            if (params.get('host')) {
+                h2Opts.host = params
+                    .get('host')
+                    .split(',')
+                    .map((host) => host.trim())
+                    .filter(Boolean);
+            }
+            if (Object.keys(h2Opts).length > 0) {
+                proxy['h2-opts'] = h2Opts;
+            }
+        }
+
         // xHTTP 配置
         if (network === 'xhttp') {
             const xhttpOpts = {};
@@ -374,6 +390,22 @@ function parseTrojanUrl(url) {
             }
             if (Object.keys(wsOpts).length > 0) {
                 proxy['ws-opts'] = wsOpts;
+            }
+        }
+
+        // H2 (HTTP/2) 配置：path / host 与 ws 同名参数，格式与 vmess 解析保持一致
+        if (network === 'h2') {
+            const h2Opts = {};
+            if (params.get('path')) h2Opts.path = params.get('path');
+            if (params.get('host')) {
+                h2Opts.host = params
+                    .get('host')
+                    .split(',')
+                    .map((host) => host.trim())
+                    .filter(Boolean);
+            }
+            if (Object.keys(h2Opts).length > 0) {
+                proxy['h2-opts'] = h2Opts;
             }
         }
 
@@ -1323,7 +1355,9 @@ function parseHttpsUrl(url, isTls = true) {
 function parseSocks5Url(url) {
     try {
         // socks5://username:password@server:port?tls=1#name
-        const body = url.substring(9);
+        // 233boy 用的是 socks://（8 字符），socks5:// 是 9 字符，按 :// 位置截取才能两种都对。
+        const schemeEnd = url.indexOf('://');
+        const body = url.substring(schemeEnd + 3);
         const atIndex = body.indexOf('@');
         if (atIndex === -1) return null;
 
@@ -1341,6 +1375,15 @@ function parseSocks5Url(url) {
         const { server, port } = parseHostPort(serverPart);
         const params = parseQueryParams(url);
         const name = extractName(url);
+
+        // 233boy 的 Socks 链接把 user:pass 整体做了 base64（socks://<base64(user:pass)>@...），
+        // 这种 userInfo 里没有明文冒号，先 base64 解码再拆分；解不开或解完没有冒号就按原样处理。
+        if (userInfo && userInfo.indexOf(':') === -1) {
+            const decoded = base64Decode(userInfo);
+            if (decoded && decoded !== userInfo && decoded.indexOf(':') !== -1) {
+                userInfo = decoded;
+            }
+        }
 
         let username = '';
         let password = '';
@@ -1541,7 +1584,8 @@ export function urlToClashProxy(url) {
         return parseHttpsUrl(url);
     } else if (lowerUrl.startsWith('http://')) {
         return parseHttpsUrl(url, false);
-    } else if (lowerUrl.startsWith('socks5://')) {
+    } else if (lowerUrl.startsWith('socks5://') || lowerUrl.startsWith('socks://')) {
+        // 233boy 生成的 Socks 链接用的是 socks://（不带 5），也要认。
         return parseSocks5Url(url);
     }
 
@@ -1609,6 +1653,46 @@ export function urlsToClashProxies(urls, options = {}) {
         .filter(
             (proxy) => proxy !== null && (isVirtualInfoProxy(proxy) || !isLocalProxyEndpoint(proxy))
         );
+}
+
+/**
+ * 将 WireGuard 节点的本地地址收敛为 Clash/Mihomo 的字段形状。
+ *
+ * parseWireguardUrl 用数组保存 address 的多地址与 CIDR（供 sing-box 的 local_address
+ * 和 clash-to-url 往返使用），但 Clash/Mihomo 的 ip / ipv6 是字符串字段，输出配置前
+ * 需各取一个地址，否则内核校验报：
+ * `proxy N: 'ip' expected type 'string', got unconvertible type '[]interface {}'`
+ * @param {Object} proxy - Clash 代理对象
+ * @returns {Object} ip / ipv6 为字符串的代理对象；无需处理时原样返回
+ */
+export function normalizeWireGuardLocalAddresses(proxy) {
+    if (!proxy || typeof proxy !== 'object') return proxy;
+    if (String(proxy.type || '').toLowerCase() !== 'wireguard') return proxy;
+    if (!Array.isArray(proxy.ip) && !Array.isArray(proxy.ipv6)) return proxy;
+
+    const collect = (value) =>
+        (Array.isArray(value) ? value : value ? [value] : [])
+            .filter((item) => typeof item === 'string' || typeof item === 'number')
+            .map((item) => String(item).trim())
+            // 不带前缀时内核按 /32、/128 处理；纯地址形式在各 Clash 系客户端兼容性最好
+            .map((item) => item.replace(/\/\d+$/, ''))
+            .filter(Boolean);
+    const addresses = [...collect(proxy.ip), ...collect(proxy.ipv6)];
+
+    const normalized = { ...proxy };
+    const ipv4 = addresses.find((item) => !item.includes(':'));
+    const ipv6 = addresses.find((item) => item.includes(':'));
+    if (ipv4) {
+        normalized.ip = ipv4;
+    } else {
+        delete normalized.ip;
+    }
+    if (ipv6) {
+        normalized.ipv6 = ipv6;
+    } else {
+        delete normalized.ipv6;
+    }
+    return normalized;
 }
 
 /**
