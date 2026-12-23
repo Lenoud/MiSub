@@ -170,6 +170,28 @@ describe('dashboard UI components', () => {
         );
     });
 
+    it('系统生成订阅 ID 的前置订阅同样只提供 Mihomo 格式', async () => {
+        const wrapper = mountRightPanel({
+            config: { mytoken: 'stable-token', profileToken: 'share-token' },
+            profiles: [
+                {
+                    id: 'p1',
+                    linkId: 'generated-link',
+                    name: '前置订阅',
+                    dialerProxies: [{ nodeId: 'edge', viaNodeId: 'entry' }],
+                },
+            ],
+        });
+
+        await wrapper.get('select').setValue('generated-link');
+
+        expect(wrapper.get('[role="status"]').text()).toContain('前置代理');
+        expect(wrapper.text()).not.toContain('通用链接默认按 sing-box');
+        expect(wrapper.get('input').element.value).toBe(
+            `${window.location.origin}/share-token/generated-link?target=clash&meta=1&engine=builtin`
+        );
+    });
+
     it('does not generate copyable subscription links for invalid token characters', () => {
         const wrapper = mountRightPanel({
             config: { mytoken: ':', profileToken: 'share-token' },
